@@ -1,0 +1,3263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="相場コンパス" />
+  <title>マクロ相場コンパス</title>
+  <style>
+    :root {
+      --bg: #090b0f;
+      --surface: #12161d;
+      --surface-2: #181d26;
+      --surface-3: #202734;
+      --border: #262e3c;
+      --border-soft: rgba(255, 255, 255, 0.07);
+      --text: #f3f6fa;
+      --text-2: #cfd7e3;
+      --muted: #9aa5b7;
+
+      /* 意味を持つ色だけ抑制的に使用 */
+      --spread: #38bdf8;
+      --fx: #f59e0b;
+      --us: #60a5fa;
+      --jp: #a78bfa;
+      --ok: #22c55e;
+      --info: #38bdf8;
+      --watch: #f59e0b;
+      --alert: #ef4444;
+      --pos: #fb923c;
+      --neg: #34d399;
+
+      --radius: 16px;
+      --radius-sm: 12px;
+      --nav-h: 64px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+
+    body {
+      padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 32px);
+    }
+
+    body.sheet-open {
+      overflow: hidden;
+    }
+
+    button, input, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Top Header ---------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: calc(10px + var(--safe-top)) 14px 10px;
+      background: rgba(9, 11, 15, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-title .long-prefix { display: none; }
+
+    @media (min-width: 430px) {
+      .brand-title .long-prefix { display: inline; }
+    }
+
+    .brand-sub {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.68rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .fresh-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      flex-shrink: 0;
+    }
+    .fresh-dot.stale { background: var(--watch); }
+    .fresh-dot.offline { background: var(--muted); }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-width: 36px;
+      height: 36px;
+      padding: 0 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:active { background: var(--surface-3); transform: scale(0.96); }
+    .icon-btn.spinning svg { animation: spin 0.75s linear infinite; }
+
+    .btn-label-sm { display: none; }
+    @media (min-width: 460px) {
+      .btn-label-sm { display: inline; }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .desktop-tabs {
+      display: none;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+    }
+
+    .d-tab {
+      padding: 6px 14px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      transition: all 0.14s ease;
+    }
+
+    .d-tab[aria-selected="true"] {
+      background: var(--surface-3);
+      color: var(--text);
+    }
+
+    /* ---------- Info Icon Button (ⓘ) ---------- */
+    .info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 50%;
+      flex-shrink: 0;
+      vertical-align: middle;
+      transition: transform 0.1s ease;
+    }
+
+    .info-btn::before {
+      content: "i";
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 1px solid rgba(154, 165, 183, 0.55);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      font-size: 0.67rem;
+      font-weight: 700;
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      line-height: 1;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+
+    .info-btn:hover::before,
+    .info-btn:focus-visible::before {
+      border-color: var(--spread);
+      color: var(--spread);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .info-btn:active { transform: scale(0.9); }
+
+    .label-with-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    /* ---------- Layout ---------- */
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px 14px 0;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .view.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      scroll-margin-top: 76px;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .card.spotlight {
+      border-color: rgba(56, 189, 248, 0.75);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-title-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .step-badge {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 3px 7px;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .section-label {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .hint-text {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    /* ---------- Start Here Guide Card ---------- */
+    .guide-card {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.09) 0%, rgba(18, 22, 29, 0.96) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+    }
+
+    .guide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .guide-kicker {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-bottom: 2px;
+    }
+
+    .guide-lead {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .guide-close {
+      font-size: 0.7rem;
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .guide-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .guide-step-btn {
+      text-align: left;
+      padding: 9px 9px;
+      border-radius: 11px;
+      background: rgba(9, 11, 15, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .guide-step-btn:active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .guide-step-num {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #7dd3fc;
+    }
+
+    .guide-step-name {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .guide-step-sub {
+      font-size: 0.66rem;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    /* ---------- Hero Card ---------- */
+    .hero {
+      background: linear-gradient(180deg, #161b24 0%, #11151c 100%);
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .pill-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      padding: 3px 4px 3px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .status-chip.with-info { padding-right: 4px; }
+
+    .status-ok { background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+    .status-info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+    .status-watch { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+    .status-alert { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+
+    .hero-headline {
+      margin: 0 0 13px;
+      font-size: 1.16rem;
+      font-weight: 700;
+      line-height: 1.42;
+      letter-spacing: -0.015em;
+    }
+
+    /* Spread <-> FX Balance Strip */
+    .balance-strip {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .bal-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .bal-side.right { align-items: flex-end; text-align: right; }
+
+    .bal-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .bal-num {
+      font-size: 1.32rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .bal-spread { color: var(--spread); }
+    .bal-fx { color: var(--fx); }
+
+    .bal-mid {
+      font-size: 0.68rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      padding: 0 4px;
+    }
+
+    .mini-details {
+      margin-top: 10px;
+      border-top: 1px solid var(--border-soft);
+      padding-top: 8px;
+    }
+
+    .mini-details summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      padding: 3px 0;
+    }
+
+    .mini-details summary::-webkit-details-marker { display: none; }
+
+    .mini-details summary .chev {
+      font-size: 0.75rem;
+      transition: transform 0.16s ease;
+    }
+    .mini-details[open] summary .chev { transform: rotate(180deg); }
+
+    .anchor-panel {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--text-2);
+    }
+
+    /* ---------- Segmented Controls & Buttons ---------- */
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg button {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      transition: all 0.14s ease;
+    }
+
+    .seg button.active {
+      background: var(--surface-3);
+      color: var(--text);
+    }
+
+    .text-btn {
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-2);
+      padding: 5px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      transition: background 0.14s ease;
+    }
+
+    .text-btn:active { background: var(--surface-3); }
+
+    .primary-btn {
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 11px;
+      background: var(--text);
+      color: #090b0f;
+      font-size: 0.82rem;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: opacity 0.14s ease, transform 0.1s ease;
+    }
+
+    .primary-btn:active { opacity: 0.85; transform: scale(0.98); }
+
+    /* ---------- Upstream 4 Metrics ---------- */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .metric-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 12px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+    }
+
+    .metric-card:hover { border-color: #3a4659; }
+    .metric-card:active { transform: scale(0.985); background: var(--surface-3); }
+    .metric-card:focus-visible { outline: 2px solid var(--spread); outline-offset: 2px; }
+
+    .metric-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      color: var(--text-2);
+      font-weight: 600;
+    }
+
+    .metric-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .metric-value {
+      font-size: 1.44rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+
+    .metric-delta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .dir-tag {
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+
+    .metric-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.67rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .d-pos { color: var(--pos); }
+    .d-neg { color: var(--neg); }
+    .d-flat { color: var(--muted); }
+
+    /* ---------- Alerts ---------- */
+    .alert-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .alert-box {
+      padding: 12px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+    }
+
+    .alert-box.sev-ok { border-left-color: var(--ok); }
+    .alert-box.sev-info { border-left-color: var(--info); }
+    .alert-box.sev-watch { border-left-color: var(--watch); }
+    .alert-box.sev-alert { border-left-color: var(--alert); }
+
+    .alert-title {
+      font-size: 0.87rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .alert-body {
+      font-size: 0.8rem;
+      color: var(--text-2);
+    }
+
+    .alert-plain {
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .alert-plain strong { color: var(--text-2); }
+
+    .quick-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 11px;
+    }
+
+    /* ---------- Collapsible Sections on Today ---------- */
+    details.fold-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    details.fold-card > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    details.fold-card > summary::-webkit-details-marker { display: none; }
+
+    .fold-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .fold-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.73rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .fold-chev {
+      font-size: 0.78rem;
+      transition: transform 0.16s ease;
+    }
+
+    details.fold-card[open] > summary .fold-chev { transform: rotate(180deg); }
+
+    .fold-body {
+      padding: 0 16px 16px;
+      border-top: 1px solid var(--border-soft);
+      padding-top: 13px;
+    }
+
+    /* ---------- Causal Flow ---------- */
+    .flow-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .flow-step {
+      display: grid;
+      grid-template-columns: 62px 1fr;
+      gap: 10px;
+      align-items: start;
+      position: relative;
+      padding-bottom: 13px;
+    }
+
+    .flow-step:last-child { padding-bottom: 0; }
+
+    .flow-step:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 30px;
+      top: 28px;
+      bottom: 2px;
+      width: 1px;
+      background: var(--border);
+    }
+
+    .flow-badge {
+      width: 62px;
+      text-align: center;
+      font-size: 0.67rem;
+      font-weight: 700;
+      padding: 5px 0;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      z-index: 1;
+    }
+
+    .flow-text {
+      font-size: 0.84rem;
+      color: var(--text);
+      padding-top: 2px;
+    }
+
+    /* ---------- Memo ---------- */
+    .memo-input {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.86rem;
+      resize: vertical;
+    }
+
+    .memo-input:focus { outline: none; border-color: #4b5a72; }
+
+    .memo-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 9px;
+      flex-wrap: wrap;
+    }
+
+    /* ---------- Chart Lab ---------- */
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.74rem;
+      margin-bottom: 7px;
+    }
+
+    .legend-items {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .legend-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-2);
+      font-weight: 600;
+    }
+
+    .legend-dot i {
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .scrub-readout {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.77rem;
+      margin-bottom: 8px;
+    }
+
+    .chart-stage {
+      position: relative;
+      height: 220px;
+      width: 100%;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .chart-stage svg { width: 100%; height: 100%; display: block; }
+
+    .chart-grid-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 1px dashed rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+    }
+
+    .chart-axis-y {
+      position: absolute;
+      top: 8px;
+      bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+      z-index: 2;
+    }
+    .chart-axis-y.left { left: 8px; }
+    .chart-axis-y.right { right: 8px; text-align: right; }
+
+    .crosshair-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.4);
+      pointer-events: none;
+      display: none;
+      z-index: 3;
+    }
+
+    .crosshair-dot {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 2px solid var(--bg);
+      pointer-events: none;
+      display: none;
+      z-index: 4;
+    }
+
+    .chart-dates {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.69rem;
+      color: var(--muted);
+      margin-top: 7px;
+    }
+
+    .corr-box {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .corr-title {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .corr-desc { font-size: 0.8rem; color: var(--text); font-weight: 600; margin-top: 2px; }
+    .corr-num { font-size: 1.3rem; font-weight: 700; white-space: nowrap; }
+
+    /* ---------- Insight & Tilt ---------- */
+    .insight-block + .insight-block {
+      margin-top: 13px;
+      padding-top: 13px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .insight-subhead {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .tilt-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+    }
+
+    .tilt-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+
+    .tilt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .tilt-name {
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .meter-wrap { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .meter { display: flex; gap: 3px; }
+    .meter i { width: 12px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); display: block; }
+    .meter.lv-1 i:nth-child(1) { background: var(--alert); }
+    .meter.lv-2 i:nth-child(1), .meter.lv-2 i:nth-child(2) { background: #cbd5e1; }
+    .meter.lv-3 i { background: var(--ok); }
+    .stance-lbl { font-size: 0.72rem; font-weight: 700; color: var(--text-2); }
+    .tilt-reason { font-size: 0.79rem; color: var(--text-2); }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+    .tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .tag-tw { border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+    .tag-hw { border-color: rgba(249, 115, 22, 0.35); color: #fdba74; }
+
+    .hint-box {
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+      color: var(--text-2);
+      line-height: 1.6;
+    }
+
+    .regime-list { display: flex; flex-direction: column; gap: 8px; }
+    .regime-row {
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .regime-row.current {
+      border-color: rgba(56, 189, 248, 0.6);
+      background: rgba(56, 189, 248, 0.07);
+    }
+    .regime-row-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .regime-row-desc { font-size: 0.77rem; color: var(--muted); margin-top: 3px; }
+
+    /* ---------- Logs, Reference & Glossary ---------- */
+    .log-list { display: flex; flex-direction: column; gap: 8px; }
+    .log-item {
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .log-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.71rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+    .log-memo { font-size: 0.84rem; color: var(--text); white-space: pre-wrap; }
+    .del-btn { font-size: 0.7rem; color: var(--muted); padding: 2px 6px; border-radius: 6px; }
+    .del-btn:hover { color: #fca5a5; }
+
+    .ref-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 0.81rem;
+    }
+    .ref-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .ref-key { color: var(--text-2); display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+    .ref-val { text-align: right; font-weight: 700; flex-shrink: 0; }
+    .ref-sub { display: block; font-size: 0.69rem; font-weight: 500; color: var(--muted); }
+
+    .search-input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .cat-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+
+    .cat-pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    details.gloss-item {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+    }
+    details.gloss-item:last-child { border-bottom: none; padding-bottom: 0; }
+    details.gloss-item summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 2px 0;
+    }
+    details.gloss-item summary::-webkit-details-marker { display: none; }
+    details.gloss-item summary .g-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.67rem;
+      color: var(--muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    details.gloss-item summary .g-right::after {
+      content: "+";
+      font-size: 1rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    details.gloss-item[open] summary .g-right::after { content: "−"; }
+
+    .gloss-body {
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text-2);
+    }
+
+    .gloss-short {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .gloss-chip-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .gloss-chip {
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      font-size: 0.77rem;
+    }
+
+    .gloss-chip strong { color: var(--text); margin-right: 4px; }
+
+    /* ---------- Bottom Navigation (Mobile) ---------- */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 6px 10px calc(6px + var(--safe-bottom));
+      background: rgba(11, 13, 17, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .nav-btn {
+      min-height: 50px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--muted);
+      font-size: 0.67rem;
+      font-weight: 600;
+    }
+
+    .nav-btn[aria-selected="true"] {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    /* ---------- Bottom Sheet ---------- */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 560px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #131720;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 22px 22px 0 0;
+      padding: 10px 18px calc(24px + var(--safe-bottom));
+      animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: #364154;
+      margin: 0 auto 14px;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .sheet-cat {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      margin-bottom: 5px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .sheet-val {
+      font-size: 2.05rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    .explain-block {
+      margin-top: 11px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--text-2);
+    }
+
+    .explain-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.03em;
+    }
+
+    .explain-block.short {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.28);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .dir-compare {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 11px;
+    }
+
+    .dir-card {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-2);
+    }
+
+    .dir-card strong {
+      display: inline-block;
+      margin-bottom: 2px;
+      font-size: 0.74rem;
+    }
+    .dir-card.up strong { color: var(--pos); }
+    .dir-card.down strong { color: var(--neg); }
+
+    .delta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin: 12px 0;
+    }
+    .delta-cell {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 5px;
+      text-align: center;
+    }
+    .delta-cell span { display: block; font-size: 0.66rem; color: var(--muted); }
+    .delta-cell strong { display: block; font-size: 0.8rem; margin-top: 2px; }
+
+    .sheet-cta-row {
+      margin-top: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-cta-row button {
+      flex: 1;
+      min-width: 140px;
+      min-height: 42px;
+      border-radius: 11px;
+      font-size: 0.81rem;
+      font-weight: 700;
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-h) + var(--safe-bottom) + 14px);
+      transform: translateX(-50%) translateY(10px);
+      z-index: 60;
+      background: #1f2633;
+      color: var(--text);
+      border: 1px solid #3a4659;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    footer {
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--muted);
+      padding: 18px 8px 4px;
+    }
+
+    .empty-state { padding: 40px 18px; text-align: center; color: var(--muted); font-size: 0.88rem; }
+
+    @media (min-width: 768px) {
+      body { padding-bottom: 40px; }
+      .bottom-nav { display: none; }
+      .desktop-tabs { display: inline-flex; }
+      .shell { padding: 20px 20px 0; }
+      .metric-grid { grid-template-columns: repeat(4, 1fr); }
+      .tilt-grid { grid-template-columns: repeat(2, 1fr); }
+      .dir-compare { grid-template-columns: 1fr 1fr; }
+      .two-col { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: start; }
+      .sheet-backdrop { align-items: center; }
+      .sheet { border-bottom: 1px solid var(--border); border-radius: 22px; }
+      .toast { bottom: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"></polygon>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title"><span class="long-prefix">マクロ</span>相場コンパス</div>
+          <div class="brand-sub">
+            <span class="fresh-dot offline" id="freshDot"></span>
+            <span id="updatedLabel">読み込み中...</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="desktop-tabs" role="tablist" aria-label="画面切り替え">
+        <button class="d-tab" role="tab" data-tab="today" aria-selected="true">今日</button>
+        <button class="d-tab" role="tab" data-tab="chart" aria-selected="false">チャート</button>
+        <button class="d-tab" role="tab" data-tab="insight" aria-selected="false">解説</button>
+        <button class="d-tab" role="tab" data-tab="log" aria-selected="false">記録</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="helpBtn" type="button" title="このアプリの見方・ガイド" aria-label="このアプリの見方・ガイド">
+          <span style="font-weight:800;font-size:0.84rem;">?</span>
+          <span class="btn-label-sm">見方</span>
+        </button>
+        <button class="icon-btn" id="copyBtn" type="button" title="今日の要約をコピー" aria-label="今日の要約をコピー">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span class="btn-label-sm">要約</span>
+        </button>
+        <button class="icon-btn" id="refreshBtn" type="button" title="最新データを再取得" aria-label="最新データを再取得">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="app">
+    <div class="card empty-state">データを読み込み中です...</div>
+  </main>
+
+  <nav class="bottom-nav" role="tablist" aria-label="画面切り替え">
+    <button class="nav-btn" role="tab" data-tab="today" aria-selected="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"></circle>
+        <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"></polygon>
+      </svg>
+      <span>今日</span>
+    </button>
+    <button class="nav-btn" role="tab" data-tab="chart" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 17 9 11 13 15 21 7"></polyline>
+        <line x1="3" y1="21" x2="21" y2="21"></line>
+      </svg>
+      <span>チャート</span>
+    </button>
+    <button class="nav-btn" role="tab" data-tab="insight" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+      </svg>
+      <span>解説</span>
+    </button>
+    <button class="nav-btn" role="tab" data-tab="log" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h9"></path>
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+      </svg>
+      <span>記録</span>
+    </button>
+  </nav>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-handle"></div>
+      <div id="sheetContent"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data/macro_data.js"></script>
+  <script>
+    const STORAGE_KEYS = {
+      tab: "macro_compass_tab_v3",
+      memos: "macro_compass_memos_v3",
+      anchor: "macro_compass_anchor_v3",
+      hideGuide: "macro_compass_hide_guide_v3",
+    };
+
+    const METRIC_META = {
+      us10: {
+        title: "米10年債利回り",
+        unit: "%",
+        digits: 2,
+        color: "#60a5fa",
+        posLabel: "上昇",
+        negLabel: "低下",
+      },
+      jp10: {
+        title: "日10年債利回り",
+        unit: "%",
+        digits: 2,
+        color: "#a78bfa",
+        posLabel: "上昇",
+        negLabel: "低下",
+      },
+      spread_10y: {
+        title: "日米金利差 (米−日)",
+        unit: "%",
+        digits: 2,
+        color: "#38bdf8",
+        posLabel: "拡大",
+        negLabel: "縮小",
+      },
+      usdjpy_fred: {
+        title: "ドル円レート",
+        unit: "円",
+        digits: 2,
+        color: "#f59e0b",
+        posLabel: "円安",
+        negLabel: "円高",
+      },
+    };
+
+    const PERIOD_LABELS = {
+      chg_1d: "前日比",
+      chg_5d: "5日比",
+      chg_20d: "20日比",
+      chg_60d: "60日比",
+    };
+
+    /* 丁寧な用語解説辞書（ⓘボタン＆用語辞典で共通利用） */
+    const TERM_INFO = {
+      // --- 基本の4指標 ---
+      us10: {
+        category: "基本の4指標",
+        title: "米10年債利回り",
+        short: "世界のお金の「基準金利（土台）」です。アメリカ国債を10年持ったとき、年何％の利息がつくかを示します。",
+        analogy: "株式市場にとっての「重力」のような存在です。何もしなくても安全な国債で年4〜5%もらえるなら、リスクのある株を無理に追いかけにくくなります。",
+        up: "安全な利息の魅力が上がり、ハイテク・成長株などの上値が重くなりやすい。ドルが買われ（円安）やすくなります。",
+        down: "利息の魅力が薄れ、お金が再び株式や不動産へ流れやすくなります。ドルが売られ（円高）やすくなります。",
+        guide: "ここが数週間で0.3〜0.5%以上急に動いたときは、株式市場の空気が切り替わりやすい局面です。",
+        metricKey: "us10",
+      },
+      jp10: {
+        category: "基本の4指標",
+        title: "日10年債利回り",
+        short: "日本の長期金利の基準です。財務省が毎営業日公表する「10年国債の利回り」を使っています。",
+        analogy: "国内の銀行の住宅ローンや、企業が銀行からお金を借りる金利の「大もと」になる温度計です。",
+        up: "貸出金利が上がる銀行には追い風になりやすい一方、借金が多い企業や変動金利のローンにはじわじわ負担が増えます。",
+        down: "企業の借入コストが軽くなり、住宅ローンも落ち着きますが、銀行の利ざやは縮みやすくなります。",
+        guide: "長年0%前後だった日本にとって、1〜3%台は「金利のある世界」へ戻ってきた大きな変化を意味します。",
+        metricKey: "jp10",
+      },
+      spread_10y: {
+        category: "基本の4指標",
+        title: "日米金利差（米10年 − 日10年）",
+        short: "為替（ドル円）を動かす最上流の指標です。アメリカと日本の10年国債の利息の差をそのまま引いた値です。",
+        analogy: "「利息が高い銀行口座」と「低い銀行口座」の差です。差が大きいほど、みんな高い方（ドル）に預けたくなるため円が売られます。",
+        up: "「やっぱりドルの方がお得」となりやすく、原則として円安（ドル高）の圧力が強まります。",
+        down: "「アメリカと日本の差が縮まってきた」となり、原則として円高（ドル安）の圧力が強まります。",
+        guide: "まず『金利差が何％で、ドル円がいくら』というペアで覚えるのが、相場感覚を身につける一番の近道です。",
+        metricKey: "spread_10y",
+      },
+      usdjpy_fred: {
+        category: "基本の4指標",
+        title: "ドル円レート",
+        short: "1ドルを買うのに何円必要かを表す数字です。日本の投資家にとって海外株の「もう1枚の値札」になります。",
+        analogy: "たとえば米国株の値段が変わらなくても、ドル円が160円から145円になると、円建ての資産額は約9%減って見えます。",
+        up: "数値が大きくなる＝円安。輸出企業や、すでに持っている米国株・オルカンの円換算額にはプラスに働きやすい。",
+        down: "数値が小さくなる＝円高。海外旅行や輸入品は安くなりますが、海外株の円換算額にはマイナスに働きやすい。",
+        guide: "金利差の動きと逆方向に動いているときは、将来の先読みや実需の偏りが起きているサインです。",
+        metricKey: "usdjpy_fred",
+      },
+
+      // --- 画面の仕組み・判断概念 ---
+      regime: {
+        category: "画面の見方",
+        title: "レジーム（今の相場タイプ）",
+        short: "「今の金利・為替の組み合わせは、過去30年のどの時代に似ているか」を表すラベルです。",
+        analogy: "季節のようなものです。真冬（金利急騰ショック）に半袖で出かけないように、季節に合った資産配分や銘柄選びを意識するために表示します。",
+        guide: "同じ株高でも「超低金利のおかげの株高」と「高金利に耐える株高」では、強い業種がまったく変わります。",
+      },
+      divergence: {
+        category: "画面の見方",
+        title: "ズレ判定（違和感アラート）",
+        short: "「いつもの連動ルール」と「実際の値動き」が食い違っていないかを自動チェックするサインです。",
+        analogy: "普段は同じ方向に動くシーソーなのに、片方だけ下がらないときに「誰かが裏で先回りしているのでは？」と気づかせてくれるセンサーです。",
+        guide: "『素直に連動中』なら教科書通り。『金利差縮小×円安維持』のようにズレているときだけ、「なぜだろう？」とニュースを1本確認すると学びが深まります。",
+      },
+      anchor: {
+        category: "画面の見方",
+        title: "基準値（アンカー）の記憶",
+        short: "「今日、金利差〇％に対してドル円〇円だった」という自分だけのスタート地点を端末に保存する機能です。",
+        analogy: "身長の伸びを見るために壁にペンで印をつけるのと同じです。比べる基準があると、1週間後・1ヶ月後の変化が一目で分かります。",
+        guide: "日銀会合やFOMCの前に押しておくと、イベント前後で数字がどれだけ動いたか体感しやすくなります。",
+      },
+      upstream_flow: {
+        category: "相場の基本",
+        title: "上流・中流・下流の流れ",
+        short: "プロが相場を見る順番のことです。①上流（金利）→ ②中流（為替）→ ③下流（株価）の順にチェックします。",
+        analogy: "山から流れる川です。ニュースの株価だけ見るのは「川の河口だけ見て驚く」ようなもの。上流の蛇口（金利）を知ると、あとから来る波を冷静に読めます。",
+        guide: "まずは株価より先に「金利差とドル円」を見る習慣をつけると、急な値動きに振り回されにくくなります。",
+      },
+      period_change: {
+        category: "画面の見方",
+        title: "比較期間（前日 / 5日 / 20日 / 60日）",
+        short: "「いつと比べてどれだけ変化したか」を一括で切り替えるボタンです。日数は営業日（平日ベース）です。",
+        guide: "目安：5日＝約1週間、20日＝約1ヶ月、60日＝約3ヶ月。1日だけのノイズか、数ヶ月の大きな流れかを見分けられます。",
+      },
+
+      // --- チャート用語 ---
+      overlay_chart: {
+        category: "チャートの見方",
+        title: "重ね比較チャート",
+        short: "単位が違う「金利差（％）」と「ドル円（円）」を、期間内の高値・安値で引き伸ばして同じ画面に重ねたグラフです。",
+        analogy: "身長と体重のように単位が違っていても、「最近どちらも上がっているか、逆を向いているか」の形だけを直感的に見比べるための表示です。",
+        guide: "2本の線が同じタイミングで上下していれば素直な相場。青が下がっているのにオレンジが下がらないときは「ズレ」が起きています。",
+      },
+      corr: {
+        category: "チャートの見方",
+        title: "相関係数（連動度）",
+        short: "2つの線が「どれくらい同じタイミングで同じ向きに動いているか」を −1.00 〜 +1.00 で表した数字です。",
+        guide: "＋0.65以上＝強く連動（教科書通り）\n＋0.30〜0.64＝やや連動\n−0.29〜＋0.29＝連動が弱い（別要因が優勢）\n−0.30以下＝逆向き（ズレ拡大中）",
+        tip: "今回は「日々の変化幅」ではなく「期間内の水準の高さ同士」が似ているかを計算しています。",
+      },
+      business_days: {
+        category: "チャートの見方",
+        title: "20営業日 / 60営業日",
+        short: "土日・祝日を除いた、市場が開いている日の数です。",
+        guide: "20営業日はおおむね1ヶ月、60営業日はおおむね3ヶ月の動きに相当します。",
+      },
+
+      // --- 補助指標 ---
+      us2: {
+        category: "補助指標",
+        title: "米2年債利回り",
+        short: "満期が2年のアメリカ国債の利回りです。「ここ1〜2年でFRBが金利をどうするか」という予想に最も敏感に反応します。",
+        analogy: "10年債が「長期の天気予報」なら、2年債は「明日・来週の天気予報」のような指標です。",
+        up: "市場が「これから利上げが増える／利下げが遠のく」と予想しているサイン。",
+        down: "市場が「そろそろ利下げが近い」と織り込み始めたサイン。",
+      },
+      t10y2y: {
+        category: "補助指標",
+        title: "米長短金利差（10年 − 2年）",
+        short: "長期（10年債）と短期（2年債）の利回り差です。将来の景気を測る代表的な温度計としてよく見られます。",
+        analogy: "普通は長くお金を貸す方が利息が高い（プラス）ですが、景気悪化を心配すると将来の利下げ予想で10年の方が低くなります（マイナス＝逆イールド）。",
+        guide: "マイナス圏は「引き締めが強く景気減速に警戒」。プラスへ戻る局面は景気回復のときもあれば、利下げ開始で悪化を意識するときもあります。",
+      },
+      dff: {
+        category: "補助指標",
+        title: "米FFレート（政策金利）",
+        short: "アメリカの中央銀行（FRB）が決める、すべての米金利の出発点となる短期金利です。",
+        analogy: "日本銀行が決める日本の政策金利の「アメリカ版」です。銀行同士が一晩だけお金を貸し借りするときの金利の目安になります。",
+        up: "インフレ（物価高）を抑え込むブレーキ。景気や株価には冷やし水になりやすい。",
+        down: "景気を下支えするアクセル。借り入れが楽になり、株や不動産に追い風になりやすい。",
+      },
+      t10yie: {
+        category: "補助指標",
+        title: "米10年期待インフレ率",
+        short: "債券市場のプロが予想している「今後10年間の平均的な物価上昇率（年率）」です。",
+        guide: "FRBの目標（2%）より大きく上振れていると、「物価が下がらず利下げしにくい（または再利上げ）」と警戒されやすくなります。",
+      },
+      real_10y_approx: {
+        category: "補助指標",
+        title: "米10年実質金利（近似値）",
+        short: "名目の米10年債利回りから「予想物価上昇率」を引いた、物価を除いた本当の利息です。",
+        analogy: "預金金利が3%でも、物価が3%上がっていたら実質的な増え方は0%。物価より利息が高いほど、現金や債券の方が相対的に強くなります。",
+        up: "本当の利息が増えるため、利息を生まない金（ゴールド）や割高な成長株に強い逆風になりやすい。",
+        down: "実質リターンが薄れるため、金や株式などの実物・リスク資産にお金が向きやすくなります。",
+      },
+      vix: {
+        category: "補助指標",
+        title: "VIX指数（恐怖指数）",
+        short: "米国株（S&P 500）が今後1ヶ月ほどでどれくらい大きく揺れそうかを市場の予想から計算した数字です。",
+        analogy: "投資家たちの「心拍数メーター」のような指標です。",
+        guide: "15前後＝かなり穏やか\n20前後＝ふつう〜少し警戒\n25〜30超＝かなり不安（急変動・円高への注意度アップ）",
+        tip: "VIXが高いだけでは「一時的なパニック」か「深刻な金融危機」かは断定できません。落ち着いて見るのが大切です。",
+      },
+      us_mmf: {
+        category: "補助指標",
+        title: "米国MMF残高（四半期統計）",
+        short: "安全性の高い短期国債などで運用する「待機資金プール」にどれだけお金が貯まっているかの合計額です。",
+        analogy: "株式市場の入り口に並んでいる「いつでも株を買えるけど、今は利息をもらいながら様子見しているお金」の残高です。",
+        guide: "四半期ごとの発表なので速報性はありませんが、残高が増えている間は「現金が魅力的な時代」が続き、同時に将来の買い余力にもなります。",
+      },
+      sp500: {
+        category: "株式指数・資産",
+        title: "S&P 500（参考値）",
+        short: "アメリカの代表的な大手企業500社で構成される、世界の株式市場の基準となる株価指数です。",
+        guide: "オルカン（全世界株式）の約6割前後も米国株のため、新NISAの長期投資と密接につながっています。",
+      },
+      nasdaq100: {
+        category: "株式指数・資産",
+        title: "Nasdaq-100（参考値）",
+        short: "米国のハイテク・IT・AI関連企業などが中心の株価指数（金融を除く上位100社）です。",
+        guide: "将来の成長期待が大きい企業が多いため、S&P 500以上に「米10年債利回りの上下」に敏感に反応しやすい特徴があります。",
+      },
+      nikkei225: {
+        category: "株式指数・資産",
+        title: "日経平均株価（参考値）",
+        short: "日本の代表的な225社をもとに計算する株価指数です。半導体関連など株価が高い銘柄の影響を受けやすい特徴があります。",
+        guide: "日本の金利上昇（銀行などに追い風）だけでなく、米国ハイテク株やドル円の動きにも大きく左右されます。",
+      },
+      gold: {
+        category: "株式指数・資産",
+        title: "金先物（ゴールド・参考値）",
+        short: "国際取引の基準となる金（1トロイオンスあたり・ドル建て）の価格です。",
+        analogy: "利息は生みませんが、インフレや通貨への不安、地政学リスクが高まったときに「価値を守る保険」として買われやすい資産です。",
+        guide: "近年は各国中央銀行の買いも厚く、金利が高い局面でも下がりにくくなる場面が増えています。",
+      },
+
+      // --- AI解説・資金の置き場用語 ---
+      historical_analog: {
+        category: "解説の見方",
+        title: "過去30年の類似局面",
+        short: "1996〜2026年の30年分析データから「今の金利・為替と最も構造が似ている時期」と「当時との違い」を比較した文章です。",
+        guide: "歴史は完全に同じ形では繰り返しませんが、「あのとき何にお金が集まり、何が崩れたか」を知る地図として役立ちます。",
+      },
+      asset_tilt: {
+        category: "解説の見方",
+        title: "資産の傾き目安（資金の置き場）",
+        short: "「株だけ」に決め打ちせず、4つの箱（現金・債券・金・株式）のどこに重心を置きやすいかを3段階で表した目安です。",
+        guide: "0か100かの売買指示ではなく、「攻める時期か、少し守りを厚くする時期か」のバランス感を掴むための参考指標です。",
+      },
+      bucket_cash: {
+        category: "資産の4つの箱",
+        title: "現金・MMF",
+        short: "日本円やドルの預金、短期の安全資産（MMFなど）のことです。",
+        guide: "値動きのリスクを抑えつつ、米国のように金利が高い環境では「待ちながら利息を得る」置き場になります。",
+      },
+      bucket_bond: {
+        category: "資産の4つの箱",
+        title: "債券（国債・社債など）",
+        short: "国や企業にお金を貸して、決まった利息を受け取る資産です。",
+        up: "金利が「下がる」と、すでに持っている高い利息の債券の価値が上がります（価格上昇）。",
+        down: "金利が「上がる」と、新しく出る高金利債券に負けて既存債券の価格は下がります。",
+      },
+      bucket_gold: {
+        category: "資産の4つの箱",
+        title: "金（ゴールド）",
+        short: "利息は生みませんが、インフレ・地政学リスク・通貨不安への備えとして持たれる実物資産です。",
+        guide: "株や債券と違う動きをすることがあり、資産全体の揺れを和らげるクッション役として注目されます。",
+      },
+      bucket_equity: {
+        category: "資産の4つの箱",
+        title: "株式",
+        short: "企業の成長や利益の分け前（配当・値上がり）を受け取る資産です。",
+        guide: "金利が落ち着いていたり企業業績が強かったりする局面で主役になりやすい一方、急な利上げでは値動きが荒くなりやすくなります。",
+      },
+      tailwind_headwind: {
+        category: "解説の見方",
+        title: "追い風 / 向かい風（業種・スタイル）",
+        short: "今の金利・為替環境で「利益や株価が伸びやすい特徴（追い風）」と「逆風を受けやすい特徴（向かい風）」の整理です。",
+        guide: "たとえば金利上昇時は「無借金・銀行」が追い風になりやすく、「借入が多く業績が遠い赤字成長企業」が向かい風になりやすい傾向があります。",
+      },
+      screener_hint: {
+        category: "解説の見方",
+        title: "日本株スクリーニング連携視点",
+        short: "自分の銘柄探し（財務条件の絞り込み）で、今どの項目を重視しやすいかを1文でまとめたヒントです。",
+        guide: "「ヒントをコピー」で文章をコピーしておくと、別アプリの条件設定やメモにそのまま活かせます。",
+      },
+
+      // --- 用語辞典用の追加重要語 ---
+      yen_carry: {
+        category: "資金の流れ",
+        title: "円キャリー巻き戻し",
+        short: "金利の安い円を借りて海外の株や通貨に投資していた大口投資家たちが、一斉に売って円を返し始める現象です。",
+        analogy: "みんなが同じ狭い出口から一斉に逃げ出すため、短期間で「急な円高」と「株安」が同時に起こりやすくなります。",
+        guide: "信用危機（銀行破綻など）を伴わない場合は比較的早く落ち着く一方、信用危機が絡むと長期化しやすい傾向があります。",
+      },
+      value_growth: {
+        category: "資金の流れ",
+        title: "バリュー株 vs グロース株",
+        short: "「今の利益や資産に対して割安な株（バリュー）」と「将来の急成長に期待して買われる株（グロース）」の区分です。",
+        guide: "金利が低いときは将来の夢が評価されやすくグロース有利、金利が急上昇したときは足元で現金を稼ぐバリュー・高配当が踏ん張りやすい傾向があります。",
+      },
+      priced_in: {
+        category: "資金の流れ",
+        title: "織り込み済み（先読み）",
+        short: "ニュースが実際に発表される前に、投資家たちが「こうなるだろう」と予想して先に売買を済ませている状態です。",
+        analogy: "良い決算が出たのに株価が下がるのは、「みんなもっと凄い結果を期待して先に買っていたから」という心理が働くためです。",
+        guide: "ズレ判定が点灯しているときは、この先読み（期待と現実のギャップ）が動いている可能性が高いです。",
+      },
+      fomc_boj: {
+        category: "資金の流れ",
+        title: "FOMC / 日銀金融政策決定会合",
+        short: "それぞれアメリカと日本が「政策金利を上げるか・下げるか・据え置くか」を決める最重要会議です。",
+        guide: "結果そのものだけでなく、「来年はどれくらい利上げしそうか」という今後の見通しの言葉一つで金利と為替が大きく動きます。",
+      },
+      net_cash: {
+        category: "株式指数・資産",
+        title: "ネットキャッシュ・自己資本比率",
+        short: "会社が「借金よりどれだけ多くの現金を持っているか」「返済不要のお金がどれだけ厚いか」を示す安全性の指標です。",
+        guide: "金利が上がっていく時代には、利払い負担に振り回されにくい「財務が強い企業」が守りの強さを発揮しやすくなります。",
+      },
+    };
+
+    const GLOSSARY_ORDER = [
+      "us10", "jp10", "spread_10y", "usdjpy_fred",
+      "upstream_flow", "divergence", "priced_in", "yen_carry", "value_growth", "fomc_boj",
+      "us2", "t10y2y", "dff", "t10yie", "real_10y_approx", "vix", "us_mmf", "corr",
+      "sp500", "nasdaq100", "nikkei225", "gold", "net_cash",
+    ];
+
+    const DIVERGENCE_PLAIN = {
+      aligned: "いつもの『金利差とドル円のルール』どおりに素直に動いています。まずは焦らず普段の数字の感覚を確かめる日です。",
+      spread_down_yen_weak: "本来なら円高に向かいやすいのに、円安のまま粘っています。市場が『将来の米利上げ』や『実需のドル買い』を強く意識しているサインです。",
+      spread_up_yen_strong: "本来なら円安になりやすいのに、円高方向へ戻っています。持ち高の調整（利益確定や円キャリー解消）が起きている可能性があります。",
+      high_rate_growth_rally: "高い金利の向かい風があるのに、ハイテク株が伸びています。AIなどの利益成長期待が金利の重力を上回っている局面です。",
+      vix_spike_yen_up: "不安心理の高まりと急な円高が同時に起きています。投資家がリスクを減らす『守りモード』へ急に切り替えた可能性に注意です。",
+    };
+
+    const REGIME_CATALOG = [
+      { id: "ultra_low", title: "超低金利・金融緩和（2009〜2021年型）", desc: "現金や国債の利回りが低く、米国大型グロース・海外資産へ資金が押し出されやすい環境。" },
+      { id: "rate_shock", title: "金利急上昇ショック（2000 / 2022年型）", desc: "固定債の価格が下がりMMFへ退避。割高な成長株が調整し、バリュー・高配当が踏ん張りやすい。" },
+      { id: "high_rate_plus_jp_norm", title: "高金利定着 × 日本の金利正常化（2025〜2026年型）", desc: "高利回りMMFへの待機と選別的な株式・金が並存。日本は銀行・非鉄・無借金体質が意識されやすい。" },
+      { id: "high_rate_select", title: "高金利定着・AI選別局面（1996〜1999年型）", desc: "利益成長が金利の重力を上回る領域に資金が集まりやすく、テーマ内部の入れ替わりが激しい。" },
+      { id: "easing_catchup", title: "利下げ期待・長期金利低下（2024年Q3型）", desc: "短期キャッシュから長期債や金利敏感資産（小型株・不動産・公益・通信）へ再配分が起きやすい。" },
+      { id: "jp_norm", title: "日本の金利正常化局面", desc: "日本の長期金利が上がり、国内の借入コストや銀行収益・家計のお金の置き場に変化が出やすい時期。" },
+      { id: "transition", title: "過渡期・中立レンジ", desc: "明確な極端さはなく、次の重要イベント（FOMC・日銀会合など）待ちで方向感を探る時期。" },
+    ];
+
+    const BUCKET_INFO_KEY = {
+      "現金・MMF": "bucket_cash",
+      "債券": "bucket_bond",
+      "金（ゴールド）": "bucket_gold",
+      "株式": "bucket_equity",
+    };
+
+    const state = {
+      data: window.MACRO_DATA || null,
+      tab: loadStorage(STORAGE_KEYS.tab, "today"),
+      period: "chg_20d",
+      chartRange: 60,
+      chartMode: "overlay",
+      glossQuery: "",
+      glossCat: "すべて",
+      memos: loadStorage(STORAGE_KEYS.memos, []),
+      anchor: loadStorage(STORAGE_KEYS.anchor, null),
+      hideGuide: loadStorage(STORAGE_KEYS.hideGuide, false),
+      alignedCache: [],
+    };
+
+    if (!["today", "chart", "insight", "log"].includes(state.tab)) state.tab = "today";
+    if (!Array.isArray(state.memos)) state.memos = [];
+
+    function loadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw !== null ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveStorage(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function isNum(v) {
+      return v !== null && v !== undefined && Number.isFinite(Number(v));
+    }
+
+    function fmtNum(val, digits = 2, suffix = "") {
+      if (!isNum(val)) return "—";
+      return Number(val).toFixed(digits) + suffix;
+    }
+
+    function fmtSigned(val, digits = 2, suffix = "") {
+      if (!isNum(val)) return "—";
+      const n = Number(val);
+      return (n > 0 ? "+" : "") + n.toFixed(digits) + suffix;
+    }
+
+    function deltaClass(val) {
+      if (!isNum(val) || Number(val) === 0) return "d-flat";
+      return Number(val) > 0 ? "d-pos" : "d-neg";
+    }
+
+    function dirText(key, val) {
+      if (!isNum(val) || Number(val) === 0) return "横ばい";
+      const meta = METRIC_META[key];
+      if (!meta) return Number(val) > 0 ? "上昇" : "低下";
+      return Number(val) > 0 ? meta.posLabel : meta.negLabel;
+    }
+
+    function fmtShortDate(iso) {
+      if (!iso) return "—";
+      return String(iso).slice(5).replace("-", "/");
+    }
+
+    function fmtUpdated(iso) {
+      if (!iso) return "データ未取得";
+      return iso.slice(5, 16).replace("T", " ").replace("-", "/") + " JST";
+    }
+
+    function infoBtn(termKey, labelText) {
+      const title = TERM_INFO[termKey]?.title || labelText || "説明";
+      return `<button type="button" class="info-btn" data-info="${escapeHtml(termKey)}" aria-label="${escapeHtml(title)}の説明を表示" title="${escapeHtml(title)}の説明"></button>`;
+    }
+
+    function checkFreshness(iso) {
+      if (!iso) return { cls: "offline", text: "データなし" };
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) return { cls: "", text: fmtUpdated(iso) };
+      const diffHours = (Date.now() - dt.getTime()) / 3600000;
+      return {
+        cls: diffHours > 72 ? "stale" : "",
+        text: (diffHours > 72 ? "要確認 " : "") + fmtUpdated(iso),
+      };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function alignSeries(arrA, arrB) {
+      const listA = Array.isArray(arrA) ? arrA : [];
+      const listB = Array.isArray(arrB) ? arrB : [];
+      if (!listA.length || !listB.length) return [];
+      const mapA = new Map(listA.map((p) => [p.d, Number(p.v)]));
+      const mapB = new Map(listB.map((p) => [p.d, Number(p.v)]));
+      const dates = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).sort();
+      let lastA = null, lastB = null;
+      const out = [];
+      for (const d of dates) {
+        if (mapA.has(d) && Number.isFinite(mapA.get(d))) lastA = mapA.get(d);
+        if (mapB.has(d) && Number.isFinite(mapB.get(d))) lastB = mapB.get(d);
+        if (lastA !== null && lastB !== null) out.push({ d, a: lastA, b: lastB });
+      }
+      return out;
+    }
+
+    function pearsonCorr(xs, ys) {
+      const n = Math.min(xs.length, ys.length);
+      if (n < 5) return null;
+      let sx = 0, sy = 0;
+      for (let i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; }
+      const mx = sx / n, my = sy / n;
+      let num = 0, dx2 = 0, dy2 = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - mx, dy = ys[i] - my;
+        num += dx * dy; dx2 += dx * dx; dy2 += dy * dy;
+      }
+      const den = Math.sqrt(dx2 * dy2);
+      return den === 0 ? null : num / den;
+    }
+
+    function interpretCorr(r) {
+      if (!isNum(r)) return "比較できるデータが不足しています";
+      if (r >= 0.65) return "強く連動（金利差通りに動いています）";
+      if (r >= 0.30) return "やや連動（方向感はだいたい一致）";
+      if (r > -0.30) return "連動が弱い（別要因が混ざっています）";
+      return "逆向き（いつもの連動からズレています）";
+    }
+
+    function getAnchorInfo() {
+      const m = state.data?.metrics;
+      if (!m?.spread_10y || !m?.usdjpy_fred) return null;
+      if (state.anchor && isNum(state.anchor.spread) && isNum(state.anchor.fx)) {
+        return {
+          label: `記憶した基準 (${fmtShortDate(state.anchor.date)})`,
+          spread: Number(state.anchor.spread),
+          fx: Number(state.anchor.fx),
+          isSaved: true,
+        };
+      }
+      const aligned = alignSeries(state.data?.recent_chart?.spread_10y, state.data?.recent_chart?.usdjpy);
+      if (aligned.length >= 2) {
+        return {
+          label: `60営業日前 (${fmtShortDate(aligned[0].d)})`,
+          spread: aligned[0].a,
+          fx: aligned[0].b,
+          isSaved: false,
+        };
+      }
+      return null;
+    }
+
+    function severityRank(alerts) {
+      const list = Array.isArray(alerts) ? alerts : [];
+      if (list.some((a) => a.severity === "alert")) return { sev: "alert", text: "警戒サイン" };
+      if (list.some((a) => a.severity === "watch")) return { sev: "watch", text: "ズレあり（要観察）" };
+      if (list.some((a) => a.severity === "info")) return { sev: "info", text: "注目サイン" };
+      return { sev: "ok", text: "素直に連動中" };
+    }
+
+    function updateHeaderMeta() {
+      const fresh = checkFreshness(state.data?.updated_at_jst);
+      document.getElementById("freshDot").className = "fresh-dot" + (fresh.cls ? ` ${fresh.cls}` : "");
+      document.getElementById("updatedLabel").textContent = fresh.text;
+    }
+
+    function syncTabButtons() {
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.setAttribute("aria-selected", String(btn.dataset.tab === state.tab));
+      });
+    }
+
+    function buildMiniSparkSvg(points, color) {
+      if (!Array.isArray(points) || points.length < 2) {
+        return `<div class="hint-text" style="padding:10px 0;">推移データが不足しています</div>`;
+      }
+      const w = 360, h = 84, pad = 6;
+      const vals = points.map((p) => Number(p.v));
+      const minV = Math.min(...vals), maxV = Math.max(...vals);
+      const span = maxV - minV || 1;
+      const coords = points.map((p, i) => [
+        pad + (i / (points.length - 1)) * (w - pad * 2),
+        h - pad - ((Number(p.v) - minV) / span) * (h - pad * 2),
+      ]);
+      const line = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(" ");
+      const area = `${line} L${coords[coords.length - 1][0].toFixed(1)},${h - pad} L${coords[0][0].toFixed(1)},${h - pad} Z`;
+      const gid = "mg_" + color.replace(/[^a-zA-Z0-9]/g, "");
+      return `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:84px;display:block;" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${color}" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="${color}" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          <path d="${area}" fill="url(#${gid})" />
+          <path d="${line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:0.69rem;color:var(--muted);" class="tabular">
+          <span>${escapeHtml(fmtShortDate(points[0].d))} 安値 ${escapeHtml(fmtNum(minV, 2))}</span>
+          <span>${escapeHtml(fmtShortDate(points[points.length - 1].d))} 高値 ${escapeHtml(fmtNum(maxV, 2))}</span>
+        </div>
+      `;
+    }
+
+    /* ---------- Views ---------- */
+    function renderTodayView(data) {
+      const m = data.metrics || {};
+      const ai = data.ai_commentary;
+      const alerts = Array.isArray(data.divergence_alerts) ? data.divergence_alerts : [];
+      const topStatus = severityRank(alerts);
+      const anchor = getAnchorInfo();
+      const spreadVal = m.spread_10y?.value;
+      const fxVal = m.usdjpy_fred?.value;
+
+      const guideBanner = state.hideGuide ? "" : `
+        <div class="guide-card" id="startGuideCard">
+          <div class="guide-top">
+            <div>
+              <div class="guide-kicker">まずはここを見て！｜毎朝30秒のチェック順</div>
+              <p class="guide-lead">全部読む必要はありません。下の ①→②→③ だけ見ればOK。分からない言葉は ${infoBtn("upstream_flow", "iマーク")} をタップ。</p>
+            </div>
+            <button type="button" class="guide-close" id="hideGuideBtn">閉じる</button>
+          </div>
+          <div class="guide-steps">
+            <button type="button" class="guide-step-btn" data-scroll-step="step1Card">
+              <span class="guide-step-num">① まずここ</span>
+              <span class="guide-step-name">今日の結論</span>
+              <span class="guide-step-sub">金利差とドル円の今</span>
+            </button>
+            <button type="button" class="guide-step-btn" data-scroll-step="step2Card">
+              <span class="guide-step-num">② 次にここ</span>
+              <span class="guide-step-name">4つの数字</span>
+              <span class="guide-step-sub">上がった・下がった</span>
+            </button>
+            <button type="button" class="guide-step-btn" data-scroll-step="step3Card">
+              <span class="guide-step-num">③ 最後にここ</span>
+              <span class="guide-step-name">ズレ確認</span>
+              <span class="guide-step-sub">いつも通りかどうか</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const anchorDiffText = anchor && isNum(spreadVal) && isNum(fxVal)
+        ? `${escapeHtml(anchor.label)}比：金利差 <strong class="tabular ${deltaClass(spreadVal - anchor.spread)}">${escapeHtml(fmtSigned(spreadVal - anchor.spread, 2, "%"))}</strong> ／ ドル円 <strong class="tabular ${deltaClass(fxVal - anchor.fx)}">${escapeHtml(fmtSigned(fxVal - anchor.fx, 2, "円"))}</strong>`
+        : `今日の数字をスタート地点として記憶できます`;
+
+      const metricCards = ["us10", "jp10", "spread_10y", "usdjpy_fred"].map((key) => {
+        const meta = METRIC_META[key];
+        const obj = m[key];
+        const chg = obj ? obj[state.period] : null;
+        return `
+          <div class="metric-card" role="button" tabindex="0" data-detail-metric="${key}" aria-label="${escapeHtml(meta.title)}の詳細を開く">
+            <div class="metric-top">
+              <span class="label-with-info">
+                <span class="metric-dot" style="background:${meta.color};"></span>
+                <span>${escapeHtml(meta.title)}</span>
+              </span>
+              ${infoBtn(key)}
+            </div>
+            <div class="metric-value tabular">${escapeHtml(obj ? fmtNum(obj.value, meta.digits, meta.unit) : "—")}</div>
+            <div class="metric-delta tabular">
+              <span class="${deltaClass(chg)}">${escapeHtml(fmtSigned(chg, meta.digits, meta.unit))}</span>
+              <span class="dir-tag">${escapeHtml(dirText(key, chg))}</span>
+            </div>
+            <div class="metric-foot">
+              <span>${escapeHtml(PERIOD_LABELS[state.period])}</span>
+              <span>グラフ ›</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const alertHtml = alerts.map((a) => {
+        const sev = ["ok", "info", "watch", "alert"].includes(a.severity) ? a.severity : "info";
+        const plain = DIVERGENCE_PLAIN[a.code] || "";
+        return `
+          <div class="alert-box sev-${sev}">
+            <div class="alert-title">${escapeHtml(a.label)}</div>
+            <div class="alert-body">${escapeHtml(a.detail)}</div>
+            ${plain ? `<div class="alert-plain"><strong>つまり：</strong>${escapeHtml(plain)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      const flowLabels = ["上流 金利", "中流 為替", "下流 株価"];
+      const causalHtml = ai?.causal_summary?.length
+        ? `<div class="flow-list">
+            ${ai.causal_summary.slice(0, 3).map((s, idx) => `
+              <div class="flow-step">
+                <div class="flow-badge">${flowLabels[idx] || "要点"}</div>
+                <div class="flow-text">${escapeHtml(s)}</div>
+              </div>
+            `).join("")}
+          </div>`
+        : `<div class="hint-text">AI解説は未生成です。GEMINI_API_KEY と次回の自動更新を確認してください。</div>`;
+
+      return `
+        <section class="view ${state.tab === "today" ? "active" : ""}" data-view="today">
+          ${guideBanner}
+
+          <div class="card hero" id="step1Card">
+            <div class="card-head" style="margin-bottom:9px;">
+              <div class="section-title-group">
+                <span class="step-badge">STEP 1</span>
+                <h2 class="section-label">まずここ：今日の結論</h2>
+              </div>
+              <span class="hint-text">基準 ${escapeHtml(fmtShortDate(m.usdjpy_fred?.date || m.us10?.date))}</span>
+            </div>
+
+            <div class="hero-badges">
+              <span class="pill-wrap">
+                <span>${escapeHtml(data.regime_hint?.label || "判定中")}</span>
+                ${infoBtn("regime")}
+              </span>
+              <span class="status-chip with-info status-${topStatus.sev}">
+                <span>${escapeHtml(topStatus.text)}</span>
+                ${infoBtn("divergence")}
+              </span>
+            </div>
+
+            <h1 class="hero-headline">${escapeHtml(ai?.headline || "日米金利差と為替の定点観測")}</h1>
+
+            <div class="balance-strip">
+              <div class="bal-side">
+                <span class="bal-label">日米金利差 ${infoBtn("spread_10y")}</span>
+                <span class="bal-num bal-spread tabular">${escapeHtml(fmtNum(spreadVal, 2, "%"))}</span>
+              </div>
+              <div class="bal-mid">
+                <span>⇄</span>
+                <span>の天秤</span>
+              </div>
+              <div class="bal-side right">
+                <span class="bal-label">${infoBtn("usdjpy_fred")} ドル円</span>
+                <span class="bal-num bal-fx tabular">${escapeHtml(fmtNum(fxVal, 2, "円"))}</span>
+              </div>
+            </div>
+
+            <details class="mini-details">
+              <summary>
+                <span class="label-with-info">過去の基準値（アンカー）と比べる ${infoBtn("anchor")}</span>
+                <span class="chev">▾</span>
+              </summary>
+              <div class="anchor-panel">
+                <span>${anchorDiffText}</span>
+                <div style="display:flex;gap:6px;">
+                  <button class="text-btn" type="button" id="saveAnchorBtn">今日を基準に記憶</button>
+                  ${state.anchor ? `<button class="text-btn" type="button" id="clearAnchorBtn">解除</button>` : ""}
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="card" id="step2Card">
+            <div class="card-head">
+              <div class="section-title-group">
+                <span class="step-badge">STEP 2</span>
+                <h2 class="section-label">次にここ：4つの基本数字 ${infoBtn("period_change")}</h2>
+              </div>
+              <div class="seg" role="group" aria-label="比較期間">
+                ${Object.entries(PERIOD_LABELS).map(([k, lbl]) => `
+                  <button type="button" data-period="${k}" class="${state.period === k ? "active" : ""}">${lbl.replace("比", "")}</button>
+                `).join("")}
+              </div>
+            </div>
+            <div class="metric-grid">${metricCards}</div>
+            <div class="hint-text" style="margin-top:9px;">※ <strong>ⓘ</strong> を押すと用語のやさしい解説、数字を押すとグラフ詳細が開きます。</div>
+          </div>
+
+          <div class="card" id="step3Card">
+            <div class="card-head">
+              <div class="section-title-group">
+                <span class="step-badge">STEP 3</span>
+                <h2 class="section-label">最後にここ：ズレはある？ ${infoBtn("divergence")}</h2>
+              </div>
+            </div>
+            <div class="alert-stack">${alertHtml}</div>
+            <div class="quick-links">
+              <button class="text-btn" type="button" data-jump-tab="chart">チャートで2本を重ねて見る →</button>
+              <button class="text-btn" type="button" data-jump-tab="insight">AIの詳しい解説へ →</button>
+            </div>
+          </div>
+
+          <details class="fold-card">
+            <summary>
+              <span class="fold-title">＋ 上流→中流→下流の3行まとめ ${infoBtn("upstream_flow")}</span>
+              <span class="fold-meta"><span>余裕があれば</span><span class="fold-chev">▾</span></span>
+            </summary>
+            <div class="fold-body">${causalHtml}</div>
+          </details>
+
+          <details class="fold-card">
+            <summary>
+              <span class="fold-title">＋ 今日の1行気づきメモを書く</span>
+              <span class="fold-meta"><span>累計 ${state.memos.length}件</span><span class="fold-chev">▾</span></span>
+            </summary>
+            <div class="fold-body">
+              <textarea class="memo-input" id="quickMemoInput" rows="2" placeholder="例：金利差が縮んでいるのに円安のまま。次の会合でどう動くか観察する。"></textarea>
+              <div class="memo-row">
+                <span class="hint-text">日付・金利差・ドル円と一緒に端末内に保存されます</span>
+                <button class="primary-btn" type="button" id="saveMemoBtn">記録する</button>
+              </div>
+            </div>
+          </details>
+        </section>
+      `;
+    }
+
+    function renderChartView(data) {
+      const ch = data.recent_chart || {};
+      let aligned = [];
+      let labelA = "", labelB = "", colorA = "#38bdf8", colorB = "#f59e0b", unitA = "%", unitB = "円", digitsA = 2, digitsB = 2;
+
+      if (state.chartMode === "overlay") {
+        aligned = alignSeries(ch.spread_10y, ch.usdjpy).slice(-state.chartRange);
+        labelA = "日米金利差"; labelB = "ドル円"; colorA = "#38bdf8"; colorB = "#f59e0b";
+        unitA = "%"; unitB = "円";
+      } else if (state.chartMode === "yields") {
+        aligned = alignSeries(ch.us10, ch.jp10).slice(-state.chartRange);
+        labelA = "米10年債"; labelB = "日10年債"; colorA = "#60a5fa"; colorB = "#a78bfa";
+        unitA = "%"; unitB = "%";
+      } else if (state.chartMode === "spread") {
+        aligned = (ch.spread_10y || []).slice(-state.chartRange).map((p) => ({ d: p.d, a: Number(p.v), b: null }));
+        labelA = "日米金利差"; colorA = "#38bdf8"; unitA = "%";
+      } else {
+        aligned = (ch.usdjpy || []).slice(-state.chartRange).map((p) => ({ d: p.d, a: Number(p.v), b: null }));
+        labelA = "ドル円レート"; colorA = "#f59e0b"; unitA = "円";
+      }
+
+      state.alignedCache = aligned;
+      const hasB = state.chartMode === "overlay" || state.chartMode === "yields";
+      const corr = state.chartMode === "overlay"
+        ? pearsonCorr(aligned.map((p) => p.a), aligned.map((p) => p.b))
+        : null;
+
+      let svgContent = "", axisLeftHtml = "", axisRightHtml = "";
+      if (aligned.length >= 2) {
+        const w = 600, h = 220, padX = 10, padY = 18;
+        const valsA = aligned.map((p) => p.a);
+        const minA = Math.min(...valsA), maxA = Math.max(...valsA), spanA = maxA - minA || 1;
+        const ptsA = aligned.map((p, i) => [
+          padX + (i / (aligned.length - 1)) * (w - padX * 2),
+          h - padY - ((p.a - minA) / spanA) * (h - padY * 2),
+        ]);
+        const pathA = ptsA.map((c, i) => `${i === 0 ? "M" : "L"}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(" ");
+        const areaA = `${pathA} L${ptsA[ptsA.length - 1][0].toFixed(1)},${h - padY} L${ptsA[0][0].toFixed(1)},${h - padY} Z`;
+
+        let pathB = "", minB = 0, maxB = 0;
+        if (hasB) {
+          const valsB = aligned.map((p) => p.b);
+          minB = Math.min(...valsB); maxB = Math.max(...valsB);
+          const spanB = maxB - minB || 1;
+          const ptsB = aligned.map((p, i) => [
+            padX + (i / (aligned.length - 1)) * (w - padX * 2),
+            h - padY - ((p.b - minB) / spanB) * (h - padY * 2),
+          ]);
+          pathB = ptsB.map((c, i) => `${i === 0 ? "M" : "L"}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(" ");
+        }
+
+        svgContent = `
+          <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="推移チャート">
+            <defs>
+              <linearGradient id="cgA" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${colorA}" stop-opacity="${hasB ? "0.14" : "0.26"}" />
+                <stop offset="100%" stop-color="${colorA}" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            <path d="${areaA}" fill="url(#cgA)" />
+            <path d="${pathA}" fill="none" stroke="${colorA}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+            ${hasB ? `<path d="${pathB}" fill="none" stroke="${colorB}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />` : ""}
+          </svg>
+        `;
+        axisLeftHtml = `
+          <div class="chart-axis-y left tabular" style="color:${colorA};">
+            <span>${escapeHtml(fmtNum(maxA, digitsA, unitA))}</span>
+            <span>${escapeHtml(fmtNum(minA, digitsA, unitA))}</span>
+          </div>
+        `;
+        if (hasB) {
+          axisRightHtml = `
+            <div class="chart-axis-y right tabular" style="color:${colorB};">
+              <span>${escapeHtml(fmtNum(maxB, digitsB, unitB))}</span>
+              <span>${escapeHtml(fmtNum(minB, digitsB, unitB))}</span>
+            </div>
+          `;
+        }
+      }
+
+      const last = aligned[aligned.length - 1];
+      const first = aligned[0];
+
+      return `
+        <section class="view ${state.tab === "chart" ? "active" : ""}" data-view="chart">
+          <div class="card">
+            <div class="card-head">
+              <div class="section-title-group">
+                <h2 class="section-label">金利差 × 為替 グラフ比較 ${infoBtn("overlay_chart")}</h2>
+              </div>
+              <div class="label-with-info">
+                <div class="seg" role="group" aria-label="表示期間">
+                  <button type="button" data-range="20" class="${state.chartRange === 20 ? "active" : ""}">20日</button>
+                  <button type="button" data-range="60" class="${state.chartRange === 60 ? "active" : ""}">60日</button>
+                </div>
+                ${infoBtn("business_days")}
+              </div>
+            </div>
+
+            <div class="seg" style="display:grid;grid-template-columns:repeat(4,1fr);width:100%;margin-bottom:11px;" role="group" aria-label="表示指標">
+              <button type="button" data-mode="overlay" class="${state.chartMode === "overlay" ? "active" : ""}">重ね比較</button>
+              <button type="button" data-mode="yields" class="${state.chartMode === "yields" ? "active" : ""}">日米金利</button>
+              <button type="button" data-mode="spread" class="${state.chartMode === "spread" ? "active" : ""}">金利差</button>
+              <button type="button" data-mode="usdjpy" class="${state.chartMode === "usdjpy" ? "active" : ""}">ドル円</button>
+            </div>
+
+            <div class="chart-legend">
+              <div class="legend-items">
+                <span class="legend-dot"><i style="background:${colorA};"></i>${escapeHtml(labelA)}</span>
+                ${hasB ? `<span class="legend-dot"><i style="background:${colorB};"></i>${escapeHtml(labelB)}</span>` : ""}
+              </div>
+              <span class="hint-text">指でなぞると日付の数字を確認できます</span>
+            </div>
+
+            <div class="scrub-readout tabular" id="scrubReadout">
+              ${last ? `
+                <span><strong>${escapeHtml(last.d)}</strong>（最新）</span>
+                <span style="display:flex;gap:12px;">
+                  <span style="color:${colorA};font-weight:700;">${escapeHtml(labelA)} ${escapeHtml(fmtNum(last.a, digitsA, unitA))}</span>
+                  ${hasB ? `<span style="color:${colorB};font-weight:700;">${escapeHtml(labelB)} ${escapeHtml(fmtNum(last.b, digitsB, unitB))}</span>` : ""}
+                </span>
+              ` : `<span>データ不足</span>`}
+            </div>
+
+            <div class="chart-stage" id="chartStage" data-label-a="${escapeHtml(labelA)}" data-label-b="${escapeHtml(labelB)}" data-color-a="${colorA}" data-color-b="${colorB}" data-unit-a="${unitA}" data-unit-b="${unitB}" data-digits-a="${digitsA}" data-digits-b="${digitsB}" data-has-b="${hasB ? "1" : "0"}">
+              <div class="chart-grid-line" style="top:25%;"></div>
+              <div class="chart-grid-line" style="top:50%;"></div>
+              <div class="chart-grid-line" style="top:75%;"></div>
+              ${axisLeftHtml}
+              ${axisRightHtml}
+              ${svgContent}
+              <div class="crosshair-line" id="chLine"></div>
+              <div class="crosshair-dot" id="chDotA" style="background:${colorA};"></div>
+              <div class="crosshair-dot" id="chDotB" style="background:${colorB};"></div>
+            </div>
+
+            <div class="chart-dates tabular">
+              <span>${escapeHtml(first?.d || "—")}</span>
+              <span>変化：${escapeHtml(labelA)} ${escapeHtml(first && last ? fmtSigned(last.a - first.a, digitsA, unitA) : "—")}${hasB && first && last ? ` / ${escapeHtml(labelB)} ${escapeHtml(fmtSigned(last.b - first.b, digitsB, unitB))}` : ""}</span>
+              <span>${escapeHtml(last?.d || "—")}</span>
+            </div>
+
+            ${state.chartMode === "overlay" ? `
+              <div class="corr-box">
+                <div>
+                  <div class="corr-title">2本の連動度（相関係数） ${infoBtn("corr")}</div>
+                  <div class="corr-desc">${escapeHtml(interpretCorr(corr))}</div>
+                </div>
+                <div class="corr-num tabular" style="color:${isNum(corr) ? (corr >= 0.3 ? "var(--ok)" : "var(--watch)") : "var(--muted)"};">
+                  ${isNum(corr) ? fmtSigned(corr, 2) : "—"}
+                </div>
+              </div>
+            ` : `
+              <div class="corr-box">
+                <div>
+                  <div class="corr-title">見方のヒント</div>
+                  <div class="corr-desc" style="font-weight:500;">${
+                    state.chartMode === "yields"
+                      ? "アメリカと日本の金利が同じ向きか、反対の向きかを比べます。"
+                      : "「重ね比較」を選ぶと、金利差とドル円のズレを一目で確認できます。"
+                  }</div>
+                </div>
+              </div>
+            `}
+          </div>
+
+          <div class="card">
+            <h2 class="section-label" style="margin-bottom:8px;">はじめてのグラフの見方（2つだけ）</h2>
+            <div style="font-size:0.82rem;color:var(--text-2);display:flex;flex-direction:column;gap:7px;">
+              <div>• <strong>同じ形に動いているとき</strong> → 「金利差どおりに素直に動いている」平常運転の相場です。</div>
+              <div>• <strong>青（金利差）が下がったのにオレンジ（ドル円）が高止まり</strong> → 将来の利上げ予想や実需が効いている「ズレ」のサインです。</div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderInsightView(data) {
+      const ai = data.ai_commentary;
+      const curRegimeId = data.regime_hint?.id;
+      const stanceLevel = { "控えめ": 1, "標準": 2, "厚め": 3 };
+
+      const aiSection = ai ? `
+        <div class="card">
+          <div class="card-head">
+            <h2 class="section-label">今日のAI深掘り解説 ${infoBtn("historical_analog")}</h2>
+            <span class="hint-text">${escapeHtml(ai.model || "Gemini")}</span>
+          </div>
+
+          <div class="insight-block">
+            <div class="insight-subhead">過去30年のどの時代に似ている？ ${infoBtn("historical_analog")}</div>
+            <div style="font-size:0.85rem;color:var(--text);">${escapeHtml(ai.historical_analog)}</div>
+          </div>
+
+          <div class="insight-block">
+            <div class="insight-subhead">ズレの裏にある市場参加者の心理 ${infoBtn("priced_in")}</div>
+            <div style="font-size:0.85rem;color:var(--text);">${escapeHtml(ai.divergence_note)}</div>
+          </div>
+
+          <div class="insight-block">
+            <div class="insight-subhead">次に上流で注目したい節目 ${infoBtn("fomc_boj")}</div>
+            <div style="font-size:0.85rem;color:var(--text);">${escapeHtml(ai.watch_next)}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="section-label">資金の置き場（資産の傾き目安） ${infoBtn("asset_tilt")}</h2>
+          </div>
+          <div class="tilt-grid">
+            ${(ai.asset_tilt || []).map((t) => {
+              const lv = stanceLevel[t.stance] || 2;
+              const infoKey = BUCKET_INFO_KEY[t.bucket] || "asset_tilt";
+              return `
+                <div class="tilt-card">
+                  <div class="tilt-top">
+                    <span class="tilt-name">${escapeHtml(t.bucket)} ${infoBtn(infoKey)}</span>
+                    <div class="meter-wrap">
+                      <div class="meter lv-${lv}" aria-hidden="true"><i></i><i></i><i></i></div>
+                      <span class="stance-lbl">${escapeHtml(t.stance)}</span>
+                    </div>
+                  </div>
+                  <div class="tilt-reason">${escapeHtml(t.reason)}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="section-label">株式の中で注目しやすい方向 ${infoBtn("tailwind_headwind")}</h2>
+            <button class="text-btn" type="button" id="copyHintBtn">ヒントをコピー</button>
+          </div>
+          <div class="tags">
+            ${(ai.equity_focus?.tailwind || []).map((x) => `<span class="tag tag-tw">追い風：${escapeHtml(x)}</span>`).join("")}
+            ${(ai.equity_focus?.headwind || []).map((x) => `<span class="tag tag-hw">向かい風：${escapeHtml(x)}</span>`).join("")}
+          </div>
+          <div class="hint-box">
+            <div style="font-size:0.72rem;color:var(--muted);font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:2px;">日本株スクリーニングでの視点 ${infoBtn("screener_hint")}</div>
+            ${escapeHtml(ai.equity_focus?.screener_hint)}
+          </div>
+        </div>
+      ` : `
+        <div class="card">
+          <h2 class="section-label" style="margin-bottom:6px;">今日のAI解説</h2>
+          <div class="hint-text">AI解説データがありません。GEMINI_API_KEY を確認し、再実行してください。</div>
+        </div>
+      `;
+
+      return `
+        <section class="view ${state.tab === "insight" ? "active" : ""}" data-view="insight">
+          ${aiSection}
+
+          <details class="fold-card">
+            <summary>
+              <span class="fold-title">過去30年 5大レジーム早見表 ${infoBtn("regime")}</span>
+              <span class="fold-meta"><span>現在地を表示</span><span class="fold-chev">▾</span></span>
+            </summary>
+            <div class="fold-body">
+              <div class="regime-list">
+                ${REGIME_CATALOG.map((r) => `
+                  <div class="regime-row ${r.id === curRegimeId ? "current" : ""}">
+                    <div class="regime-row-title">
+                      <span>${escapeHtml(r.title)}</span>
+                      ${r.id === curRegimeId ? `<span class="status-chip status-info" style="font-size:0.65rem;padding:2px 8px;">現在に近い</span>` : ""}
+                    </div>
+                    <div class="regime-row-desc">${escapeHtml(r.desc)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </details>
+        </section>
+      `;
+    }
+
+    function renderGlossaryItemsHtml() {
+      const q = state.glossQuery.trim().toLowerCase();
+      const cat = state.glossCat;
+      const items = GLOSSARY_ORDER
+        .map((k) => ({ key: k, ...TERM_INFO[k] }))
+        .filter((g) => g.title)
+        .filter((g) => cat === "すべて" || g.category === cat)
+        .filter((g) => {
+          if (!q) return true;
+          const hay = [g.title, g.short, g.analogy, g.up, g.down, g.guide, g.category].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+
+      if (!items.length) {
+        return `<div class="hint-text" style="padding:10px 0;">該当する用語が見つかりません。別の言葉で検索してみてください。</div>`;
+      }
+
+      return items.map((g) => `
+        <details class="gloss-item" ${q ? "open" : ""}>
+          <summary>
+            <span>${escapeHtml(g.title)}</span>
+            <span class="g-right">${escapeHtml(g.category)}</span>
+          </summary>
+          <div class="gloss-body">
+            <div class="gloss-short">${escapeHtml(g.short)}</div>
+            ${g.analogy ? `<div><strong>たとえ：</strong>${escapeHtml(g.analogy)}</div>` : ""}
+            ${(g.up || g.down) ? `
+              <div class="gloss-chip-row">
+                ${g.up ? `<div class="gloss-chip"><strong>上がると：</strong>${escapeHtml(g.up)}</div>` : ""}
+                ${g.down ? `<div class="gloss-chip"><strong>下がると：</strong>${escapeHtml(g.down)}</div>` : ""}
+              </div>
+            ` : ""}
+            ${g.guide ? `<div class="gloss-chip"><strong>目安：</strong>${escapeHtml(g.guide).replace(/\n/g, "<br>")}</div>` : ""}
+          </div>
+        </details>
+      `).join("");
+    }
+
+    function renderLogView(data) {
+      const m = data.metrics || {};
+      const mk = data.market || {};
+
+      const refRows = [
+        ["us2", "米2年債利回り", m.us2 ? fmtNum(m.us2.value, 2, "%") : "—", m.us2 ? `20日比 ${fmtSigned(m.us2.chg_20d, 2, "%")}` : ""],
+        ["t10y2y", "米長短差 (10Y−2Y)", m.t10y2y ? fmtSigned(m.t10y2y.value, 2, "%") : "—", m.t10y2y ? `基準 ${fmtShortDate(m.t10y2y.date)}` : ""],
+        ["dff", "米FFレート", m.dff ? fmtNum(m.dff.value, 2, "%") : "—", m.dff ? `基準 ${fmtShortDate(m.dff.date)}` : ""],
+        ["real_10y_approx", "米10年実質金利", m.real_10y_approx ? fmtNum(m.real_10y_approx.value, 2, "%") : "—", m.t10yie ? `期待インフレ ${fmtNum(m.t10yie.value, 2, "%")}` : ""],
+        ["vix", "VIX（恐怖指数）", m.vix ? fmtNum(m.vix.value, 2) : "—", m.vix ? `前日比 ${fmtSigned(m.vix.chg_1d, 2)}` : ""],
+        ["us_mmf", "米MMF残高（四半期）", data.us_mmf_quarterly ? fmtNum(data.us_mmf_quarterly.value_trillion_usd, 2, "兆ドル") : "—", data.us_mmf_quarterly ? `基準 ${data.us_mmf_quarterly.date}` : ""],
+        ["sp500", "S&P 500", mk.sp500 ? fmtNum(mk.sp500.value, 1) : "—", mk.sp500 ? `20日比 ${fmtSigned(mk.sp500.chg_20d_pct, 1, "%")}` : ""],
+        ["nasdaq100", "Nasdaq-100", mk.nasdaq100 ? fmtNum(mk.nasdaq100.value, 1) : "—", mk.nasdaq100 ? `20日比 ${fmtSigned(mk.nasdaq100.chg_20d_pct, 1, "%")}` : ""],
+        ["nikkei225", "日経平均", mk.nikkei225 ? `${Math.round(mk.nikkei225.value).toLocaleString("ja-JP")}円` : "—", mk.nikkei225 ? `20日比 ${fmtSigned(mk.nikkei225.chg_20d_pct, 1, "%")}` : ""],
+        ["gold", "金先物", mk.gold ? `${fmtNum(mk.gold.value, 1)}ドル` : "—", mk.gold ? `20日比 ${fmtSigned(mk.gold.chg_20d_pct, 1, "%")}` : ""],
+      ];
+
+      const categories = ["すべて", "基本の4指標", "資金の流れ", "補助指標", "株式指数・資産"];
+
+      return `
+        <section class="view ${state.tab === "log" ? "active" : ""}" data-view="log">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="section-label">自分の気づきログ（${state.memos.length}件）</h2>
+                <button class="text-btn" type="button" id="exportCsvBtn">CSV出力</button>
+              </div>
+              ${state.memos.length ? `
+                <div class="log-list">
+                  ${state.memos.map((item) => `
+                    <div class="log-item">
+                      <div class="log-meta tabular">
+                        <span>${escapeHtml(item.date)} ／ 金利差 ${escapeHtml(item.spread || "—")}% ・ ドル円 ${escapeHtml(item.fx || "—")}円</span>
+                        <button class="del-btn" type="button" data-del-memo="${escapeHtml(item.id)}">削除</button>
+                      </div>
+                      <div class="log-memo">${escapeHtml(item.text)}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `<div class="hint-text" style="padding:8px 0;">まだ記録がありません。「今日」タブの「気づきメモ」から1行残すと、その日の数字と一緒に貯まります。</div>`}
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="section-label">補助指標（ⓘで解説）</h2>
+                <span class="hint-text">余裕があるときに確認</span>
+              </div>
+              ${refRows.map(([infoKey, label, v, sub]) => `
+                <div class="ref-row">
+                  <span class="ref-key">${escapeHtml(label)} ${infoBtn(infoKey)}</span>
+                  <span class="ref-val tabular">${escapeHtml(v)}${sub ? `<span class="ref-sub">${escapeHtml(sub)}</span>` : ""}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="section-label">初心者向け やさしい用語辞典</h2>
+              <span class="hint-text">${GLOSSARY_ORDER.length}語収録</span>
+            </div>
+            <input type="search" class="search-input" id="glossSearch" value="${escapeHtml(state.glossQuery)}" placeholder="言葉で検索（例：MMF、実質金利、円キャリー）" />
+            <div class="cat-pills" id="glossCats">
+              ${categories.map((c) => `
+                <button type="button" class="cat-pill ${state.glossCat === c ? "active" : ""}" data-gloss-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>
+              `).join("")}
+            </div>
+            <div id="glossList">${renderGlossaryItemsHtml()}</div>
+          </div>
+        </section>
+      `;
+    }
+
+    function render() {
+      updateHeaderMeta();
+      syncTabButtons();
+      const root = document.getElementById("app");
+      const data = state.data;
+
+      if (!data || !data.metrics) {
+        root.innerHTML = `<div class="card empty-state">まだデータがありません。<br>先に <code>python fetch_macro.py</code> または GitHub Actions を実行してください。</div>`;
+        return;
+      }
+
+      root.innerHTML =
+        renderTodayView(data) +
+        renderChartView(data) +
+        renderInsightView(data) +
+        renderLogView(data) +
+        `<footer>FRED・財務省の公的データ（1営業日程度の反映ラグあり）＋参考値に基づく定点観測用ツール。特定の売買推奨ではありません。</footer>`;
+
+      bindViewEvents();
+    }
+
+    /* ---------- Events ---------- */
+    function bindViewEvents() {
+      document.getElementById("hideGuideBtn")?.addEventListener("click", () => {
+        state.hideGuide = true;
+        saveStorage(STORAGE_KEYS.hideGuide, true);
+        render();
+        showToast("右上の「?」からいつでも再表示できます");
+      });
+
+      document.querySelectorAll("[data-scroll-step]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = document.getElementById(btn.dataset.scrollStep);
+          if (!target) return;
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          target.classList.remove("spotlight");
+          void target.offsetWidth;
+          target.classList.add("spotlight");
+          setTimeout(() => target.classList.remove("spotlight"), 1400);
+        });
+      });
+
+      document.querySelectorAll("[data-period]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.period = btn.dataset.period;
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.jumpTab));
+      });
+
+      document.querySelectorAll("[data-detail-metric]").forEach((card) => {
+        card.addEventListener("click", () => openMetricSheet(card.dataset.detailMetric));
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openMetricSheet(card.dataset.detailMetric);
+          }
+        });
+      });
+
+      document.getElementById("saveAnchorBtn")?.addEventListener("click", () => {
+        const m = state.data?.metrics;
+        if (!m?.spread_10y || !m?.usdjpy_fred) return;
+        state.anchor = {
+          date: state.data.snapshot_date_jst || m.spread_10y.date,
+          spread: m.spread_10y.value,
+          fx: m.usdjpy_fred.value,
+        };
+        saveStorage(STORAGE_KEYS.anchor, state.anchor);
+        showToast("今日の水準を基準値として記憶しました");
+        render();
+      });
+
+      document.getElementById("clearAnchorBtn")?.addEventListener("click", () => {
+        state.anchor = null;
+        saveStorage(STORAGE_KEYS.anchor, null);
+        showToast("基準値の記憶を解除しました");
+        render();
+      });
+
+      document.getElementById("saveMemoBtn")?.addEventListener("click", () => {
+        const input = document.getElementById("quickMemoInput");
+        const text = (input?.value || "").trim();
+        if (!text) {
+          showToast("メモを入力してください");
+          input?.focus();
+          return;
+        }
+        const m = state.data?.metrics;
+        state.memos.unshift({
+          id: String(Date.now()),
+          date: state.data?.snapshot_date_jst || new Date().toISOString().slice(0, 10),
+          spread: isNum(m?.spread_10y?.value) ? Number(m.spread_10y.value).toFixed(2) : "",
+          fx: isNum(m?.usdjpy_fred?.value) ? Number(m.usdjpy_fred.value).toFixed(2) : "",
+          regime: state.data?.regime_hint?.id || "",
+          text,
+        });
+        saveStorage(STORAGE_KEYS.memos, state.memos);
+        showToast("気づきログに記録しました");
+        render();
+      });
+
+      document.querySelectorAll("[data-range]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.chartRange = Number(btn.dataset.range);
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.chartMode = btn.dataset.mode;
+          render();
+        });
+      });
+
+      bindChartScrubber();
+
+      document.getElementById("copyHintBtn")?.addEventListener("click", () => {
+        const hint = state.data?.ai_commentary?.equity_focus?.screener_hint;
+        if (hint) copyText(hint, "スクリーニング視点をコピーしました");
+      });
+
+      document.querySelectorAll("[data-del-memo]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.memos = state.memos.filter((x) => x.id !== btn.dataset.delMemo);
+          saveStorage(STORAGE_KEYS.memos, state.memos);
+          showToast("削除しました");
+          render();
+        });
+      });
+
+      document.getElementById("exportCsvBtn")?.addEventListener("click", exportMemosCsv);
+
+      document.getElementById("glossSearch")?.addEventListener("input", (e) => {
+        state.glossQuery = e.target.value;
+        const container = document.getElementById("glossList");
+        if (container) container.innerHTML = renderGlossaryItemsHtml();
+      });
+
+      document.querySelectorAll("[data-gloss-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.glossCat = btn.dataset.glossCat;
+          document.querySelectorAll("[data-gloss-cat]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.glossCat === state.glossCat);
+          });
+          const container = document.getElementById("glossList");
+          if (container) container.innerHTML = renderGlossaryItemsHtml();
+        });
+      });
+    }
+
+    function bindChartScrubber() {
+      const stage = document.getElementById("chartStage");
+      const readout = document.getElementById("scrubReadout");
+      const line = document.getElementById("chLine");
+      const dotA = document.getElementById("chDotA");
+      const dotB = document.getElementById("chDotB");
+      const pts = state.alignedCache;
+      if (!stage || !readout || !line || !dotA || pts.length < 2) return;
+
+      const labelA = stage.dataset.labelA;
+      const labelB = stage.dataset.labelB;
+      const colorA = stage.dataset.colorA;
+      const colorB = stage.dataset.colorB;
+      const unitA = stage.dataset.unitA;
+      const unitB = stage.dataset.unitB;
+      const digitsA = Number(stage.dataset.digitsA);
+      const digitsB = Number(stage.dataset.digitsB);
+      const hasB = stage.dataset.hasB === "1";
+
+      const w = 600, h = 220, padX = 10, padY = 18;
+      const valsA = pts.map((p) => p.a);
+      const minA = Math.min(...valsA), maxA = Math.max(...valsA), spanA = maxA - minA || 1;
+      const valsB = hasB ? pts.map((p) => p.b) : [];
+      const minB = hasB ? Math.min(...valsB) : 0;
+      const maxB = hasB ? Math.max(...valsB) : 1;
+      const spanB = maxB - minB || 1;
+
+      function updateAtClientX(clientX) {
+        const rect = stage.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+        const ratio = Math.max(0, Math.min(1, ((relX / rect.width) * w - padX) / (w - padX * 2)));
+        const idx = Math.round(ratio * (pts.length - 1));
+        const p = pts[idx];
+
+        const xPct = ((padX + (idx / (pts.length - 1)) * (w - padX * 2)) / w) * 100;
+        const yAPct = ((h - padY - ((p.a - minA) / spanA) * (h - padY * 2)) / h) * 100;
+
+        line.style.display = "block";
+        line.style.left = `${xPct}%`;
+        dotA.style.display = "block";
+        dotA.style.left = `${xPct}%`;
+        dotA.style.top = `${yAPct}%`;
+
+        if (hasB && dotB) {
+          const yBPct = ((h - padY - ((p.b - minB) / spanB) * (h - padY * 2)) / h) * 100;
+          dotB.style.display = "block";
+          dotB.style.left = `${xPct}%`;
+          dotB.style.top = `${yBPct}%`;
+        }
+
+        readout.innerHTML = `
+          <span><strong>${escapeHtml(p.d)}</strong></span>
+          <span style="display:flex;gap:12px;">
+            <span style="color:${colorA};font-weight:700;">${escapeHtml(labelA)} ${escapeHtml(fmtNum(p.a, digitsA, unitA))}</span>
+            ${hasB ? `<span style="color:${colorB};font-weight:700;">${escapeHtml(labelB)} ${escapeHtml(fmtNum(p.b, digitsB, unitB))}</span>` : ""}
+          </span>
+        `;
+      }
+
+      function clearScrub() {
+        line.style.display = "none";
+        dotA.style.display = "none";
+        if (dotB) dotB.style.display = "none";
+      }
+
+      let dragging = false;
+      stage.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        stage.setPointerCapture?.(e.pointerId);
+        updateAtClientX(e.clientX);
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (!dragging && e.pointerType === "touch") return;
+        if (dragging || e.pointerType === "mouse") updateAtClientX(e.clientX);
+      });
+      stage.addEventListener("pointerup", () => { dragging = false; });
+      stage.addEventListener("pointercancel", () => { dragging = false; clearScrub(); });
+      stage.addEventListener("pointerleave", (e) => {
+        if (e.pointerType === "mouse") { dragging = false; clearScrub(); }
+      });
+    }
+
+    /* ---------- Bottom Sheets ---------- */
+    function showSheet(html) {
+      document.getElementById("sheetContent").innerHTML = html;
+      const backdrop = document.getElementById("sheetBackdrop");
+      backdrop.classList.add("open");
+      backdrop.setAttribute("aria-hidden", "false");
+      document.body.classList.add("sheet-open");
+      document.getElementById("closeSheetBtn")?.addEventListener("click", closeSheet);
+    }
+
+    function closeSheet() {
+      const backdrop = document.getElementById("sheetBackdrop");
+      backdrop.classList.remove("open");
+      backdrop.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("sheet-open");
+    }
+
+    function openInfoSheet(termKey) {
+      const info = TERM_INFO[termKey];
+      if (!info) return;
+      showSheet(`
+        <div class="sheet-head">
+          <div>
+            <span class="sheet-cat">${escapeHtml(info.category || "用語解説")}</span>
+            <h3 class="sheet-title" id="sheetTitle">${escapeHtml(info.title)}</h3>
+          </div>
+          <button class="icon-btn" type="button" id="closeSheetBtn" aria-label="閉じる">✕</button>
+        </div>
+
+        <div class="explain-block short">
+          <div class="explain-label" style="color:#7dd3fc;">一言でいうと</div>
+          ${escapeHtml(info.short)}
+        </div>
+
+        ${info.analogy ? `
+          <div class="explain-block">
+            <div class="explain-label">身近なたとえ</div>
+            ${escapeHtml(info.analogy)}
+          </div>
+        ` : ""}
+
+        ${(info.up || info.down) ? `
+          <div class="dir-compare">
+            ${info.up ? `<div class="dir-card up"><strong>▲ 上がると…</strong><br>${escapeHtml(info.up)}</div>` : ""}
+            ${info.down ? `<div class="dir-card down"><strong>▼ 下がると…</strong><br>${escapeHtml(info.down)}</div>` : ""}
+          </div>
+        ` : ""}
+
+        ${info.guide ? `
+          <div class="explain-block">
+            <div class="explain-label">見るポイント・目安</div>
+            ${escapeHtml(info.guide).replace(/\n/g, "<br>")}
+          </div>
+        ` : ""}
+
+        ${info.tip ? `
+          <div class="explain-block">
+            <div class="explain-label">ワンポイント注意</div>
+            ${escapeHtml(info.tip)}
+          </div>
+        ` : ""}
+
+        <div class="sheet-cta-row">
+          ${info.metricKey ? `<button type="button" class="text-btn" id="jumpMetricSheetBtn">この指標の数値・グラフを見る →</button>` : ""}
+          <button type="button" class="primary-btn" id="okSheetBtn">わかった</button>
+        </div>
+      `);
+
+      document.getElementById("okSheetBtn")?.addEventListener("click", closeSheet);
+      document.getElementById("jumpMetricSheetBtn")?.addEventListener("click", () => {
+        openMetricSheet(info.metricKey);
+      });
+    }
+
+    function openMetricSheet(key) {
+      const meta = METRIC_META[key];
+      const obj = state.data?.metrics?.[key];
+      if (!meta || !obj) return;
+
+      const chartMap = {
+        us10: state.data?.recent_chart?.us10,
+        jp10: state.data?.recent_chart?.jp10,
+        spread_10y: state.data?.recent_chart?.spread_10y,
+        usdjpy_fred: state.data?.recent_chart?.usdjpy,
+      };
+      const shortDesc = TERM_INFO[key]?.short || "";
+
+      showSheet(`
+        <div class="sheet-head">
+          <div>
+            <span class="sheet-cat">数値の詳細</span>
+            <div style="font-size:0.84rem;color:var(--text-2);font-weight:700;display:flex;align-items:center;gap:6px;" id="sheetTitle">
+              <span class="metric-dot" style="background:${meta.color};"></span>
+              ${escapeHtml(meta.title)}
+            </div>
+            <div class="sheet-val tabular">${escapeHtml(fmtNum(obj.value, meta.digits, meta.unit))}</div>
+            <div class="hint-text">基準日：${escapeHtml(obj.date)}</div>
+          </div>
+          <button class="icon-btn" type="button" id="closeSheetBtn" aria-label="閉じる">✕</button>
+        </div>
+
+        <div class="delta-grid tabular">
+          ${Object.entries(PERIOD_LABELS).map(([pk, pl]) => {
+            const v = obj[pk];
+            return `
+              <div class="delta-cell">
+                <span>${escapeHtml(pl)}</span>
+                <strong class="${deltaClass(v)}">${escapeHtml(fmtSigned(v, meta.digits, meta.unit))}</strong>
+                <span style="margin-top:1px;">${escapeHtml(dirText(key, v))}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <div style="margin:12px 0;">
+          ${buildMiniSparkSvg(chartMap[key] || [], meta.color)}
+        </div>
+
+        ${shortDesc ? `
+          <div class="explain-block">
+            <div class="explain-label">ざっくり言うと</div>
+            ${escapeHtml(shortDesc)}
+          </div>
+        ` : ""}
+
+        <div class="sheet-cta-row">
+          <button type="button" class="text-btn" id="jumpInfoSheetBtn">ⓘ たとえ話・詳しい解説を読む</button>
+          <button type="button" class="primary-btn" id="okSheetBtn">閉じる</button>
+        </div>
+      `);
+
+      document.getElementById("okSheetBtn")?.addEventListener("click", closeSheet);
+      document.getElementById("jumpInfoSheetBtn")?.addEventListener("click", () => {
+        openInfoSheet(key);
+      });
+    }
+
+    function openGuideSheet() {
+      showSheet(`
+        <div class="sheet-head">
+          <div>
+            <span class="sheet-cat">はじめてガイド</span>
+            <h3 class="sheet-title" id="sheetTitle">このアプリの30秒の使い方</h3>
+          </div>
+          <button class="icon-btn" type="button" id="closeSheetBtn" aria-label="閉じる">✕</button>
+        </div>
+
+        <div class="explain-block short">
+          すべてを理解しようとしなくて大丈夫です。<strong>毎朝「金利差」と「ドル円」をセットで見る習慣</strong>をつくるためのツールです。
+        </div>
+
+        <div class="explain-block">
+          <div class="explain-label">毎朝の3ステップ（今日タブ）</div>
+          1. <strong>STEP 1 結論</strong>：今の金利差とドル円の数字だけ見る<br>
+          2. <strong>STEP 2 4つの数字</strong>：「上昇 / 低下 / 円安 / 円高」の向きを確認<br>
+          3. <strong>STEP 3 ズレ確認</strong>：いつも通りか、違和感があるかを見る
+        </div>
+
+        <div class="explain-block">
+          <div class="explain-label">画面の「i」マークの使い方</div>
+          専門用語の横にある丸い <strong>i マーク</strong> を押すと、「一言でいうと」「身近なたとえ」「上がると・下がるとどうなる？」がいつでも開きます。
+        </div>
+
+        <div class="explain-block">
+          <div class="explain-label">他の3つのタブ</div>
+          • <strong>チャート</strong>：金利差とドル円を重ねてズレを目で確かめる<br>
+          • <strong>解説</strong>：AIの深掘りや資金の置き場（資産配分ヒント）<br>
+          • <strong>記録</strong>：自分の1行メモ・補助指標・用語辞典
+        </div>
+
+        <div class="sheet-cta-row">
+          <button type="button" class="text-btn" id="restoreGuideBannerBtn">「まずはここを見て！」を再表示</button>
+          <button type="button" class="primary-btn" id="okSheetBtn">はじめる</button>
+        </div>
+      `);
+
+      document.getElementById("okSheetBtn")?.addEventListener("click", closeSheet);
+      document.getElementById("restoreGuideBannerBtn")?.addEventListener("click", () => {
+        state.hideGuide = false;
+        saveStorage(STORAGE_KEYS.hideGuide, false);
+        closeSheet();
+        switchTab("today");
+        showToast("「まずはここを見て！」を表示しました");
+      });
+    }
+
+    /* ---------- Actions ---------- */
+    function switchTab(nextTab) {
+      if (!["today", "chart", "insight", "log"].includes(nextTab)) return;
+      state.tab = nextTab;
+      saveStorage(STORAGE_KEYS.tab, nextTab);
+      render();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    async function copyText(text, successMsg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(successMsg);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(successMsg);
+      }
+    }
+
+    function buildDailySummaryText() {
+      const d = state.data;
+      if (!d?.metrics) return "";
+      const m = d.metrics;
+      const ai = d.ai_commentary;
+      const lines = [
+        `【マクロ相場コンパス ${d.snapshot_date_jst || ""}】`,
+        `米10年: ${fmtNum(m.us10?.value, 2, "%")} / 日10年: ${fmtNum(m.jp10?.value, 2, "%")} / 金利差: ${fmtNum(m.spread_10y?.value, 2, "%")} / ドル円: ${fmtNum(m.usdjpy_fred?.value, 2, "円")}`,
+        `局面: ${d.regime_hint?.label || "—"}`,
+      ];
+      if (ai?.headline) lines.push(`要点: ${ai.headline}`);
+      if (ai?.causal_summary?.length) lines.push(...ai.causal_summary.map((x) => `・${x}`));
+      return lines.join("\n");
+    }
+
+    function exportMemosCsv() {
+      if (!state.memos.length) {
+        showToast("出力するメモがありません");
+        return;
+      }
+      const escCsv = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+      const header = ["date", "spread_10y_pct", "usdjpy", "regime_id", "memo"].join(",");
+      const rows = state.memos.map((r) => [r.date, r.spread, r.fx, r.regime, r.text].map(escCsv).join(","));
+      const csv = "\uFEFF" + [header, ...rows].join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `macro_compass_memos_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("CSVをダウンロードしました");
+    }
+
+    let refreshing = false;
+    async function refreshData(silent = false) {
+      if (refreshing) return;
+      refreshing = true;
+      const btn = document.getElementById("refreshBtn");
+      btn?.classList.add("spinning");
+      try {
+        const res = await fetch(`data/macro_data.json?ts=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const latest = await res.json();
+        if (latest && latest.metrics) {
+          state.data = latest;
+          render();
+          if (!silent) showToast("最新データに更新しました");
+        }
+      } catch {
+        if (!silent) showToast("ローカル版を表示中です");
+      } finally {
+        refreshing = false;
+        btn?.classList.remove("spinning");
+      }
+    }
+
+    /* ---------- Global Listeners ---------- */
+    // すべての ⓘ ボタンを委譲で一括処理（折りたたみ見出しやカード内でも確実に反応）
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-info]");
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openInfoSheet(btn.dataset.info);
+    });
+
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById("helpBtn").addEventListener("click", openGuideSheet);
+    document.getElementById("refreshBtn").addEventListener("click", () => refreshData(false));
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const txt = buildDailySummaryText();
+      if (txt) copyText(txt, "今日の要約をコピーしました");
+    });
+
+    document.getElementById("sheetBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "sheetBackdrop") closeSheet();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key === "Escape") closeSheet();
+      const map = { "1": "today", "2": "chart", "3": "insight", "4": "log" };
+      if (map[e.key]) switchTab(map[e.key]);
+    });
+
+    render();
+    refreshData(true);
+  </script>
+</body>
+</html>
